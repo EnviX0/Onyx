@@ -1,0 +1,6 @@
+"use server";
+import { redirect } from "next/navigation";
+import { quoteInputSchema } from "@/server/quotes/validation";
+import { saveProviderQuote } from "@/server/quotes/service";
+import { verifyProviderRequestToken } from "@/server/security/provider-token";
+export async function saveSecureLinkQuote(formData:FormData){const token=String(formData.get("token")||"");const record=await verifyProviderRequestToken(token,"RESPOND");if(!record)redirect("/provider/respond/invalid");const raw=Object.fromEntries(formData);const parsed=quoteInputSchema.safeParse({...raw,providerTotalOverridden:formData.has("providerTotalOverridden"),accuracyConfirmed:formData.has("accuracyConfirmed"),availabilityConfirmed:formData.has("availabilityConfirmed"),substitutionTermsConfirmed:formData.has("substitutionTermsConfirmed"),authorityConfirmed:formData.has("authorityConfirmed"),aircraftYear:formData.get("aircraftYear")||undefined,flightTimeMinutes:formData.get("flightTimeMinutes")||undefined,validUntil:`${String(formData.get("validUntil")||"")}:00Z`});if(!parsed.success)redirect(`/provider/respond/${token}/quote/new?error=validation`);await saveProviderQuote(parsed.data,{organizationId:record.requestDistribution.organizationId});redirect("/provider/respond/submitted")}

@@ -1,0 +1,4 @@
+import assert from "node:assert/strict";
+import { describe,it } from "node:test";
+process.env.DATABASE_URL="postgresql://test:test@localhost:5432/test";process.env.AUTH_SECRET="test-authentication-secret-at-least-32-characters";
+describe("aircraft image validation",()=>{it("accepts a signature-valid PNG",async()=>{const {validateImage}=await import("./images");const bytes=new Uint8Array([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0,0,0,0]);const result=await validateImage(new File([bytes],"aircraft.png",{type:"image/png"}));assert.equal(result.length,12)});it("rejects spoofed MIME types and SVG uploads",async()=>{const {validateImage}=await import("./images");await assert.rejects(validateImage(new File(["not an image"],"fake.jpg",{type:"image/jpeg"})),/IMAGE_SIGNATURE_INVALID/);await assert.rejects(validateImage(new File(["<svg></svg>"],"image.svg",{type:"image/svg+xml"})),/IMAGE_TYPE_NOT_ALLOWED/)})});

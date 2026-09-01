@@ -1,0 +1,743 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  PROVIDER
+  ADMIN
+}
+
+enum OrganizationType {
+  OPERATOR
+  BROKER
+  ADMIN
+  PARTNER
+}
+
+enum CharterRequestStatus {
+  NEW
+  AWAITING_REVIEW
+  READY_FOR_DISTRIBUTION
+  DISTRIBUTED
+  QUOTES_RECEIVED
+  CLOSED
+  CANCELLED
+}
+
+enum TripType {
+  ONE_WAY
+  ROUND_TRIP
+  MULTI_CITY
+}
+
+enum PreferredContactMethod {
+  EMAIL
+  PHONE
+  TEXT
+}
+
+enum AircraftCategory {
+  NO_PREFERENCE
+  TURBOPROP
+  VERY_LIGHT_JET
+  LIGHT_JET
+  MIDSIZE_JET
+  SUPER_MIDSIZE_JET
+  HEAVY_JET
+  ULTRA_LONG_RANGE_JET
+  AIRLINER_GROUP_CHARTER
+}
+
+enum IntegrationType {
+  API
+  WEBHOOK
+  EMAIL
+  MANUAL_LINK
+  PROVIDER_PORTAL
+}
+
+enum IntegrationHealthStatus {
+  CONNECTED
+  NOT_CONFIGURED
+  CONNECTION_ERROR
+  DISABLED
+  AWAITING_VERIFICATION
+}
+
+enum IntegrationAuthenticationType {
+  NONE
+  BEARER_TOKEN
+  API_KEY_HEADER
+  BASIC_AUTH
+  CUSTOM_HEADER
+}
+
+enum DistributionStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  VIEWED
+  RESPONDED
+  DECLINED
+  FAILED
+  EXPIRED
+  CANCELLED
+  AWAITING_MANUAL_SUBMISSION
+}
+
+enum QuoteStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  PUBLISHED
+  SELECTED
+  DECLINED
+  EXPIRED
+  UNAVAILABLE
+}
+
+enum MarkupType {
+  NONE
+  FIXED
+  PERCENTAGE
+}
+
+enum AircraftImageType {
+  EXTERIOR
+  CABIN
+  SEAT_MAP
+  OTHER
+}
+
+model User {
+  id             String        @id @default(cuid())
+  name           String
+  email          String        @unique
+  emailVerified  DateTime?
+  phone          String?
+  passwordHash   String?
+  role           UserRole      @default(CUSTOMER)
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  accounts       Account[]
+  sessions       Session[]
+  auditLogs      AuditLog[]
+  internalNotes  InternalNote[]
+  requestAssignments RequestAssignment[] @relation("AssignedBy")
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([organizationId])
+  @@index([role])
+}
+
+model Organization {
+  id               String           @id @default(cuid())
+  legalName        String
+  displayName      String
+  organizationType OrganizationType
+  website          String?
+  supportEmail     String?
+  quoteEmail       String?
+  phone             String?
+  country          String?
+  active           Boolean          @default(true)
+  approved         Boolean          @default(false)
+  internalNotes    String?          @db.Text
+  users            User[]
+  requestAssignments RequestAssignment[]
+  providerIntegration ProviderIntegration?
+  providerCoverage ProviderCoverage[]
+  requestDistributions RequestDistribution[]
+  emailLogs         EmailLog[]
+  quotes            Quote[]
+  fleetAircraft     FleetAircraft[]
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([organizationType, active, approved])
+}
+
+model ProviderIntegration {
+  id                         String                        @id @default(cuid())
+  organizationId             String                        @unique
+  organization               Organization                  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  integrationType            IntegrationType
+  status                     IntegrationHealthStatus       @default(NOT_CONFIGURED)
+  apiBaseUrl                 String?
+  requestEndpoint            String?
+  statusEndpoint             String?
+  cancellationEndpoint       String?
+  encryptedApiKey            String?                       @db.Text
+  apiKeyHeaderName           String?
+  basicAuthUsername          String?
+  encryptedBasicAuthPassword String?                       @db.Text
+  webhookUrl                 String?
+  encryptedWebhookSecret     String?                       @db.Text
+  requestEmail               String?
+  manualPortalUrl            String?
+  authenticationType         IntegrationAuthenticationType @default(NONE)
+  customHeadersEncrypted     String?                       @db.Text
+  requestTemplate            Json?
+  responseMapping            Json?
+  fleetEndpoint              String?
+  fleetResponseMapping       Json?
+  lastSuccessfulConnectionAt DateTime?
+  lastErrorAt                DateTime?
+  lastErrorMessage           String?
+  createdAt                  DateTime                      @default(now())
+  updatedAt                  DateTime                      @updatedAt
+  requestDistributions       RequestDistribution[]
+  integrationEvents          ProviderIntegrationEvent[]
+
+  @@index([integrationType, status])
+}
+
+model ProviderIntegrationEvent {
+  id                    String              @id @default(cuid())
+  providerIntegrationId String
+  providerIntegration   ProviderIntegration @relation(fields: [providerIntegrationId], references: [id], onDelete: Cascade)
+  requestDistributionId String?
+  direction             String
+  eventType             String
+  eventId               String
+  idempotencyKey        String              @unique
+  payloadHash           String
+  payload               Json?
+  status                String
+  responseCode          Int?
+  errorMessage          String?
+  processedAt           DateTime?
+  createdAt             DateTime            @default(now())
+
+  @@unique([providerIntegrationId, eventId])
+  @@index([providerIntegrationId, createdAt])
+  @@index([requestDistributionId])
+  @@index([status, createdAt])
+}
+
+model ProviderCoverage {
+  id                 String             @id @default(cuid())
+  organizationId     String
+  organization       Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  homeAirport         String?
+  airportCode         String?
+  country             String?
+  region              String?
+  maximumRangeNm      Int?
+  aircraftCategories AircraftCategory[]
+  minimumPassengers  Int                @default(1)
+  maximumPassengers  Int
+  domesticFlights    Boolean            @default(true)
+  internationalFlights Boolean          @default(false)
+  active              Boolean            @default(true)
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  @@index([organizationId, active])
+  @@index([airportCode])
+  @@index([country, region])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Job {
+  id             String   @id @default(cuid())
+  type           String
+  payload        Json
+  status         String   @default("QUEUED")
+  idempotencyKey String   @unique
+  attempts       Int      @default(0)
+  maxAttempts    Int      @default(5)
+  availableAt    DateTime @default(now())
+  lockedAt       DateTime?
+  lockedBy       String?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  failedAt       DateTime?
+  lastError      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([status, availableAt])
+}
+
+model Airport {
+  id            String   @id @default(cuid())
+  name          String
+  city          String
+  metropolitanArea String?
+  country       String
+  iataCode      String?  @unique
+  icaoCode      String   @unique
+  latitude      Float
+  longitude     Float
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([city])
+  @@index([metropolitanArea])
+  @@index([name])
+}
+
+model CharterRequest {
+  id                           String                 @id @default(cuid())
+  requestNumber                String                 @unique
+  status                       CharterRequestStatus   @default(NEW)
+  tripType                     TripType
+  customerFirstName            String
+  customerLastName             String
+  customerEmail                String
+  customerPhone                String
+  companyName                  String?
+  preferredContactMethod       PreferredContactMethod
+  totalPassengers              Int
+  adults                       Int
+  children                     Int                    @default(0)
+  infants                      Int                    @default(0)
+  aircraftPreference           AircraftCategory
+  baggageDetails               String?
+  oversizedBaggage             Boolean                @default(false)
+  sportsEquipment              String?
+  petDetails                   String?
+  cateringRequired             Boolean                @default(false)
+  wifiRequired                 Boolean                @default(false)
+  groundTransportationRequired Boolean                @default(false)
+  accessibilityDetails         String?
+  budgetMinimum                Decimal?               @db.Decimal(12, 2)
+  budgetMaximum                Decimal?               @db.Decimal(12, 2)
+  nearbyAirportsAllowed        Boolean                @default(false)
+  emptyLegAllowed              Boolean                @default(false)
+  specialRequests              String?
+  marketingConsent             Boolean                @default(false)
+  contactConsent               Boolean
+  termsAcceptedAt              DateTime
+  privacyAcceptedAt            DateTime
+  submissionIpHash             String?
+  flightLegs                   FlightLeg[]
+  consentRecords               ConsentRecord[]
+  emailLogs                    EmailLog[]
+  internalNotes                InternalNote[]
+  providerAssignments          RequestAssignment[]
+  distributions                RequestDistribution[]
+  quotes                       Quote[]
+  customerAccessTokens         CustomerAccessToken[]
+  customerInteractions         CustomerInteraction[]
+  createdAt                    DateTime               @default(now())
+  updatedAt                    DateTime               @updatedAt
+
+  @@index([status, createdAt])
+  @@index([customerEmail])
+}
+
+model FlightLeg {
+  id                         String         @id @default(cuid())
+  charterRequestId           String
+  charterRequest             CharterRequest @relation(fields: [charterRequestId], references: [id], onDelete: Cascade)
+  sequence                   Int
+  departureInput             String
+  departureAirportCode       String
+  departureAirportName       String
+  departureCity              String
+  departureLatitude          Float
+  departureLongitude         Float
+  arrivalInput               String
+  arrivalAirportCode         String
+  arrivalAirportName         String
+  arrivalCity                String
+  arrivalLatitude            Float
+  arrivalLongitude           Float
+  departureDate              DateTime
+  departureTime              String
+  timeFlexibilityMinutes     Int
+  estimatedDistanceNm        Int
+  estimatedFlightTimeMinutes Int
+
+  @@unique([charterRequestId, sequence])
+  @@index([departureAirportCode, arrivalAirportCode])
+}
+
+model ConsentRecord {
+  id               String         @id @default(cuid())
+  charterRequestId String
+  charterRequest   CharterRequest @relation(fields: [charterRequestId], references: [id], onDelete: Cascade)
+  consentType      String
+  granted          Boolean
+  policyVersion    String
+  recordedAt       DateTime       @default(now())
+
+  @@index([charterRequestId, consentType])
+}
+
+model EmailLog {
+  id               String          @id @default(cuid())
+  charterRequestId String?
+  charterRequest   CharterRequest? @relation(fields: [charterRequestId], references: [id], onDelete: SetNull)
+  organizationId   String?
+  organization     Organization?   @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  recipient        String
+  emailType        String
+  providerMessageId String?
+  status           String
+  errorMessage     String?
+  sentAt           DateTime?
+  createdAt        DateTime        @default(now())
+
+  @@index([charterRequestId])
+  @@index([organizationId])
+  @@index([status, createdAt])
+}
+
+model InboundEmail {
+  id              String    @id @default(cuid())
+  resendEmailId   String    @unique
+  resendEventId   String    @unique
+  sender          String
+  recipients      String[]
+  cc              String[]  @default([])
+  bcc             String[]  @default([])
+  replyTo         String[]  @default([])
+  subject         String
+  textBody        String?   @db.Text
+  htmlBody        String?   @db.Text
+  headers         Json?
+  attachments     Json?
+  receivedAt      DateTime
+  readAt          DateTime?
+  archivedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([archivedAt, receivedAt])
+  @@index([readAt, receivedAt])
+}
+
+model MatchingConfiguration {
+  id                    String   @id @default("default")
+  exactDepartureScore   Int      @default(40)
+  sameRegionScore       Int      @default(25)
+  aircraftCategoryScore Int      @default(20)
+  passengerCapacityScore Int     @default(15)
+  internationalScore    Int      @default(15)
+  healthyIntegrationScore Int    @default(10)
+  automaticDistribution Boolean  @default(false)
+  maximumProviders      Int      @default(5)
+  minimumProviderScore  Int      @default(30)
+  quoteDeadlineHours    Int      @default(24)
+  preferredProviderIds  String[] @default([])
+  excludedProviderIds   String[] @default([])
+  updatedAt             DateTime @updatedAt
+}
+
+model RequestDistribution {
+  id                    String             @id @default(cuid())
+  charterRequestId      String
+  charterRequest        CharterRequest     @relation(fields: [charterRequestId], references: [id], onDelete: Cascade)
+  organizationId        String
+  organization          Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  providerIntegrationId String
+  providerIntegration   ProviderIntegration @relation(fields: [providerIntegrationId], references: [id], onDelete: Restrict)
+  status                DistributionStatus @default(QUEUED)
+  deliveryMethod        IntegrationType
+  matchingScore         Int?
+  matchingReasons       Json?
+  idempotencyKey        String             @unique
+  sentAt                DateTime?
+  deliveredAt           DateTime?
+  viewedAt              DateTime?
+  respondedAt           DateTime?
+  declinedAt            DateTime?
+  cancelledAt           DateTime?
+  quoteDeadline         DateTime
+  errorMessage          String?
+  providerReference     String?
+  retryCount            Int                @default(0)
+  requestTokens         ProviderRequestToken[]
+  quotes                Quote[]
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  @@unique([charterRequestId, organizationId])
+  @@index([status, createdAt])
+  @@index([organizationId, status])
+  @@index([charterRequestId, status])
+}
+
+model Quote {
+  id                              String              @id @default(cuid())
+  customerOptionCode              String              @unique @default(cuid())
+  charterRequestId                String
+  charterRequest                  CharterRequest      @relation(fields: [charterRequestId], references: [id], onDelete: Cascade)
+  organizationId                  String
+  organization                    Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  requestDistributionId           String
+  requestDistribution             RequestDistribution @relation(fields: [requestDistributionId], references: [id], onDelete: Restrict)
+  fleetAircraftId                 String?
+  fleetAircraft                   FleetAircraft?       @relation(fields: [fleetAircraftId], references: [id], onDelete: SetNull)
+  providerQuoteReference          String?
+  status                          QuoteStatus          @default(DRAFT)
+  currency                        String
+  providerBasePrice               Decimal             @db.Decimal(12, 2)
+  taxes                           Decimal             @default(0) @db.Decimal(12, 2)
+  fees                            Decimal             @default(0) @db.Decimal(12, 2)
+  positioningFees                 Decimal             @default(0) @db.Decimal(12, 2)
+  deicingEstimate                 Decimal             @default(0) @db.Decimal(12, 2)
+  cateringEstimate                Decimal             @default(0) @db.Decimal(12, 2)
+  totalProviderPrice              Decimal             @db.Decimal(12, 2)
+  providerTotalOverridden         Boolean             @default(false)
+  markupType                      MarkupType           @default(NONE)
+  markupValue                     Decimal             @default(0) @db.Decimal(12, 2)
+  customerServiceFee              Decimal             @default(0) @db.Decimal(12, 2)
+  customerTotalPrice              Decimal?            @db.Decimal(12, 2)
+  aircraftCategory                AircraftCategory
+  aircraftManufacturer            String
+  aircraftModel                   String
+  aircraftYear                    Int?
+  tailNumber                      String?
+  passengerCapacity               Int
+  cabinHeight                     String?
+  baggageCapacity                 String?
+  wifiAvailable                   Boolean?
+  petFriendly                     Boolean?
+  flightTimeMinutes               Int?
+  numberOfStops                   Int                 @default(0)
+  fuelStopDetails                 String?
+  cancellationPolicy              String
+  includedServices                String?
+  excludedServices                String?
+  providerNotes                   String?
+  customerVisibleNotes            String?
+  internalAdminNotes              String?
+  showProviderIdentity            Boolean             @default(false)
+  rejectionReason                 String?
+  normalizationSource             String?
+  normalizationWarnings           Json?
+  normalizedAt                    DateTime?
+  validUntil                      DateTime
+  availabilitySubjectToConfirmation Boolean          @default(true)
+  accuracyConfirmed               Boolean             @default(false)
+  substitutionTermsConfirmed      Boolean             @default(false)
+  authorityConfirmed              Boolean             @default(false)
+  approvedAt                      DateTime?
+  publishedAt                     DateTime?
+  submittedAt                     DateTime?
+  aircraftImages                  AircraftImage[]
+  customerInteractions            CustomerInteraction[]
+  createdAt                       DateTime             @default(now())
+  updatedAt                       DateTime             @updatedAt
+
+  @@index([charterRequestId, status])
+  @@index([organizationId, status])
+  @@index([requestDistributionId, status])
+  @@index([validUntil])
+  @@index([fleetAircraftId])
+}
+
+model FleetAircraft {
+  id                   String           @id @default(cuid())
+  organizationId       String
+  organization         Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  externalId           String?
+  active               Boolean          @default(true)
+  aircraftCategory     AircraftCategory
+  manufacturer         String
+  model                String
+  year                 Int?
+  tailNumber           String?
+  passengerCapacity    Int
+  cabinHeight          String?
+  baggageCapacity      String?
+  wifiAvailable        Boolean?
+  petFriendly          Boolean?
+  homeAirportCode      String?
+  notes                String?          @db.Text
+  source               String           @default("MANUAL")
+  lastSyncedAt         DateTime?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+  quotes               Quote[]
+
+  @@unique([organizationId, externalId])
+  @@index([organizationId, active])
+  @@index([organizationId, manufacturer, model])
+}
+
+model CustomerAccessToken {
+  id               String         @id @default(cuid())
+  charterRequestId String
+  charterRequest   CharterRequest @relation(fields: [charterRequestId], references: [id], onDelete: Cascade)
+  hashedToken      String         @unique
+  expiresAt        DateTime
+  lastAccessedAt   DateTime?
+  revokedAt        DateTime?
+  createdAt        DateTime       @default(now())
+
+  @@index([charterRequestId, expiresAt])
+  @@index([expiresAt])
+}
+
+model CustomerInteraction {
+  id                String         @id @default(cuid())
+  charterRequestId  String
+  charterRequest    CharterRequest @relation(fields: [charterRequestId], references: [id], onDelete: Cascade)
+  quoteId            String?
+  quote              Quote?        @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  interactionType    String
+  additionalDetails  String?        @db.Text
+  ipAddressHash      String?
+  createdAt          DateTime       @default(now())
+
+  @@index([charterRequestId, interactionType, createdAt])
+  @@index([quoteId])
+}
+
+model AircraftImage {
+  id         String            @id @default(cuid())
+  quoteId    String
+  quote      Quote             @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  imageUrl   String
+  storageKey String
+  imageType  AircraftImageType @default(OTHER)
+  mimeType   String
+  sizeBytes  Int
+  sortOrder  Int               @default(0)
+  scanStatus String            @default("NOT_CONFIGURED")
+  createdAt  DateTime          @default(now())
+
+  @@index([quoteId, sortOrder])
+  @@unique([storageKey])
+}
+
+model ProviderRequestToken {
+  id                    String              @id @default(cuid())
+  requestDistributionId String
+  requestDistribution   RequestDistribution @relation(fields: [requestDistributionId], references: [id], onDelete: Cascade)
+  hashedToken           String              @unique
+  purpose               String
+  expiresAt             DateTime
+  lastAccessedAt        DateTime?
+  revokedAt             DateTime?
+  createdAt             DateTime            @default(now())
+
+  @@index([requestDistributionId, purpose])
+  @@index([expiresAt])
+}
+
+model RateLimitBucket {
+  key         String   @id
+  count       Int      @default(1)
+  windowStart DateTime
+  expiresAt   DateTime
+
+  @@index([expiresAt])
+}
+
+model EmptyLegInterest {
+  id        String   @id @default(cuid())
+  email     String
+  route     String
+  createdAt DateTime @default(now())
+
+  @@index([email])
+  @@index([createdAt])
+}
+
+enum RequestAssignmentStatus {
+  RECOMMENDED
+  ASSIGNED
+  REMOVED
+}
+
+model RequestAssignment {
+  id               String                  @id @default(cuid())
+  charterRequestId String
+  charterRequest   CharterRequest          @relation(fields: [charterRequestId], references: [id], onDelete: Cascade)
+  organizationId   String
+  organization     Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  assignedById     String
+  assignedBy       User                    @relation("AssignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+  status           RequestAssignmentStatus @default(ASSIGNED)
+  assignedAt       DateTime                @default(now())
+  removedAt        DateTime?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  @@unique([charterRequestId, organizationId])
+  @@index([organizationId, status])
+  @@index([charterRequestId, status])
+}
+
+model InternalNote {
+  id               String         @id @default(cuid())
+  charterRequestId String
+  charterRequest   CharterRequest @relation(fields: [charterRequestId], references: [id], onDelete: Cascade)
+  authorId         String
+  author           User           @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  body             String         @db.Text
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([charterRequestId, createdAt])
+  @@index([authorId])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  userId       String?
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action       String
+  entityType   String
+  entityId     String
+  previousData Json?
+  newData      Json?
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+}

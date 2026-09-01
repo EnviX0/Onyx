@@ -1,0 +1,4 @@
+import assert from "node:assert/strict";
+import { describe,it } from "node:test";
+import { verifyWebhookSignature,webhookSignature } from "./webhook-signature";
+describe("webhook signatures",()=>{it("verifies a current HMAC over timestamp, event, and exact body",()=>{const timestamp=Math.floor(Date.now()/1000).toString();const body=JSON.stringify({request:"ONX-TEST"});const signature=webhookSignature("test-secret",timestamp,"event-1",body);assert.equal(verifyWebhookSignature("test-secret",timestamp,"event-1",body,`sha256=${signature}`),true);assert.equal(verifyWebhookSignature("test-secret",timestamp,"event-1",`${body} `,`sha256=${signature}`),false)});it("rejects stale timestamps",()=>{const timestamp=Math.floor(Date.now()/1000-600).toString();const signature=webhookSignature("secret",timestamp,"event",'{}');assert.equal(verifyWebhookSignature("secret",timestamp,"event",'{}',signature),false)})});

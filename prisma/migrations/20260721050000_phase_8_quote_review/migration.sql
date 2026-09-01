@@ -1,0 +1,1 @@
+ALTER TABLE "Quote" ADD COLUMN "showProviderIdentity" BOOLEAN NOT NULL DEFAULT false, ADD COLUMN "rejectionReason" TEXT, ADD COLUMN "normalizationSource" TEXT, ADD COLUMN "normalizationWarnings" JSONB, ADD COLUMN "normalizedAt" TIMESTAMP(3);

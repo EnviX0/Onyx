@@ -1,0 +1,7 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import type { PrismaClient } from "@prisma/client";
+
+type ImportedAirport={name:string;city:string;country:string;iataCode:string|null;icaoCode:string;latitude:number;longitude:number;active:boolean};
+export function loadGlobalAirports(){return JSON.parse(readFileSync(resolve(process.cwd(),"data/airports.json"),"utf8")) as ImportedAirport[]}
+export async function syncGlobalAirports(database:PrismaClient){const airports=loadGlobalAirports();for(let offset=0;offset<airports.length;offset+=1000){const batch=JSON.stringify(airports.slice(offset,offset+1000));await database.$executeRawUnsafe(`INSERT INTO "Airport" ("id","name","city","country","iataCode","icaoCode","latitude","longitude","active","createdAt","updatedAt") SELECT md5(random()::text || clock_timestamp()::text || x."icaoCode"),x."name",x."city",x."country",x."iataCode",x."icaoCode",x."latitude",x."longitude",x."active",NOW(),NOW() FROM jsonb_to_recordset($1::jsonb) AS x("name" text,"city" text,"country" text,"iataCode" text,"icaoCode" text,"latitude" double precision,"longitude" double precision,"active" boolean) ON CONFLICT ("icaoCode") DO UPDATE SET "name"=EXCLUDED."name","city"=EXCLUDED."city","country"=EXCLUDED."country","iataCode"=EXCLUDED."iataCode","latitude"=EXCLUDED."latitude","longitude"=EXCLUDED."longitude","active"=EXCLUDED."active","updatedAt"=NOW()`,batch)}return airports.length}

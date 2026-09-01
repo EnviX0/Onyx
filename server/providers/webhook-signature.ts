@@ -1,0 +1,3 @@
+import { createHmac,timingSafeEqual } from "node:crypto";
+export function webhookSignature(secret:string,timestamp:string,eventId:string,body:string){return createHmac("sha256",secret).update(`${timestamp}.${eventId}.${body}`).digest("hex")}
+export function verifyWebhookSignature(secret:string,timestamp:string,eventId:string,body:string,signature:string){if(!/^\d+$/.test(timestamp)||Math.abs(Date.now()-Number(timestamp)*1000)>300_000)return false;const expected=Buffer.from(webhookSignature(secret,timestamp,eventId,body),"hex");let actual:Buffer;try{actual=Buffer.from(signature.replace(/^sha256=/,""),"hex")}catch{return false}return actual.length===expected.length&&timingSafeEqual(actual,expected)}

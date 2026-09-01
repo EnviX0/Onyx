@@ -1,0 +1,31 @@
+import Link from "next/link";
+import { logout } from "@/app/actions/auth";
+import { requireRole } from "@/server/auth/authorization";
+import { prisma } from "@/lib/prisma";
+
+async function ProviderDashboard({ user }: { user: { name?: string | null; organizationId: string | null } }) {
+  if (!user.organizationId) throw new Error("Provider organization required");
+  const now = new Date();
+  const scope = { organizationId: user.organizationId };
+  const [assigned, open, submitted, drafts, recent] = await Promise.all([
+    prisma.requestDistribution.count({ where: { ...scope, status: { not: "CANCELLED" } } }),
+    prisma.requestDistribution.count({ where: { ...scope, quoteDeadline: { gt: now }, status: { notIn: ["CANCELLED", "DECLINED", "EXPIRED", "RESPONDED"] } } }),
+    prisma.quote.count({ where: { ...scope, status: { in: ["SUBMITTED", "UNDER_REVIEW", "APPROVED", "PUBLISHED", "SELECTED"] } } }),
+    prisma.quote.count({ where: { ...scope, status: "DRAFT" } }),
+    prisma.requestDistribution.findMany({
+      where: { ...scope, status: { not: "CANCELLED" } },
+      take: 5,
+      orderBy: { createdAt: "desc" },
+      include: {
+        charterRequest: { include: { flightLegs: { orderBy: { sequence: "asc" } } } },
+        quotes: { select: { id: true } },
+      },
+    }),
+  ]);
+  return <><div className="admin-heading"><div><p className="eyebrow">PROVIDER PORTAL</p><h1>Welcome, {user.name}</h1><p>Your assigned opportunities and quote activity at a glance.</p></div><form action={logout}><button className="secondary">Sign out</button></form></div><div className="metric-grid"><article><span>Assigned requests</span><strong>{assigned}</strong><Link href="/dashboard/provider-requests">View all →</Link></article><article><span>Open opportunities</span><strong>{open}</strong><Link href="/dashboard/provider-requests">Prepare quotes →</Link></article><article><span>Submitted options</span><strong>{submitted}</strong><small>Sent for Onyx review</small></article><article><span>Draft options</span><strong>{drafts}</strong><small>Saved by your team</small></article></div><section className="admin-section"><div className="section-heading"><div><p className="eyebrow">RECENT OPPORTUNITIES</p><h2>Latest assigned requests</h2></div><Link className="text-link" href="/dashboard/provider-requests">View all →</Link></div>{recent.length?<div className="provider-request-list">{recent.map((distribution)=>{const request=distribution.charterRequest;return <Link href={`/dashboard/provider-requests/${distribution.id}`} key={distribution.id}><div><span className="eyebrow">{request.requestNumber}</span><h2>{request.flightLegs.map((leg)=>`${leg.departureAirportCode} → ${leg.arrivalAirportCode}`).join(" · ")}</h2><p>{request.totalPassengers} passengers · {request.aircraftPreference.replaceAll("_"," ")}</p></div><div><span className={`status status-${distribution.status.toLowerCase()}`}>{distribution.status.replaceAll("_"," ")}</span><small>{distribution.quotes.length} option{distribution.quotes.length===1?"":"s"}</small><small>Deadline {distribution.quoteDeadline.toLocaleString("en-CA",{timeZone:"America/Toronto"})}</small></div></Link>})}</div>:<div className="empty-state"><h2>No assigned requests yet.</h2><p>New charter opportunities assigned to your organization will appear here.</p></div>}</section></>;
+}
+
+export default async function Dashboard() { const { user } = await requireRole("ADMIN", "PROVIDER"); if (user.role === "PROVIDER") return <ProviderDashboard user={user}/>;
+  const [newRequests, awaitingDistribution, awaitingQuotes, unreadEmails, failedJobs, recent] = await Promise.all([prisma.charterRequest.count({ where: { status: { in: ["NEW", "AWAITING_REVIEW"] } } }), prisma.charterRequest.count({ where: { status: "READY_FOR_DISTRIBUTION" } }), prisma.charterRequest.count({ where: { status: "DISTRIBUTED" } }), prisma.inboundEmail.count({ where: { readAt: null, archivedAt: null } }), prisma.job.count({ where: { status: { in: ["FAILED", "DEAD_LETTER"] } } }), prisma.charterRequest.findMany({ take: 6, orderBy: { createdAt: "desc" }, include: { flightLegs: { orderBy: { sequence: "asc" }, take: 1 } } })]);
+  return <><div className="admin-heading"><div><p className="eyebrow">OPERATIONS</p><h1>Good overview.</h1><p>Requests requiring attention across the charter workflow.</p></div><form action={logout}><button className="secondary">Sign out</button></form></div><div className="metric-grid dashboard-metrics"><article><span>New requests</span><strong>{newRequests}</strong><Link href="/dashboard/requests?status=AWAITING_REVIEW">Review →</Link></article><article className={unreadEmails ? "metric-alert" : ""}><span>Unread email</span><strong>{unreadEmails}</strong><Link href="/dashboard/inbox">Open inbox →</Link></article><article><span>Awaiting distribution</span><strong>{awaitingDistribution}</strong><Link href="/dashboard/requests?status=READY_FOR_DISTRIBUTION">View →</Link></article><article><span>Awaiting quotes</span><strong>{awaitingQuotes}</strong><Link href="/dashboard/requests?status=DISTRIBUTED">View →</Link></article><article className={failedJobs ? "metric-alert" : ""}><span>Failed jobs</span><strong>{failedJobs}</strong><small>Queue monitoring foundation</small></article></div><section className="admin-section"><div className="section-heading"><div><p className="eyebrow">LATEST ACTIVITY</p><h2>Recent requests</h2></div><Link className="text-link" href="/dashboard/requests">View all →</Link></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Request</th><th>Route</th><th>Customer</th><th>Created</th><th>Status</th></tr></thead><tbody>{recent.map((request) => <tr key={request.id}><td><Link href={`/dashboard/requests/${request.id}`}><strong>{request.requestNumber}</strong></Link></td><td>{request.flightLegs[0] ? `${request.flightLegs[0].departureAirportCode} → ${request.flightLegs[0].arrivalAirportCode}` : "—"}</td><td>{request.customerFirstName} {request.customerLastName}</td><td>{request.createdAt.toLocaleDateString("en-CA", { timeZone: "UTC" })}</td><td><span className={`status status-${request.status.toLowerCase()}`}>{request.status.replaceAll("_", " ")}</span></td></tr>)}</tbody></table></div></section></>;
+}

@@ -1,0 +1,1 @@
+export default function DeclinedPage(){return <section className="confirmation"><p className="eyebrow">RESPONSE RECORDED</p><h1>Request declined.</h1><p className="lede">Onyx has recorded the provider response. No further action is required.</p></section>}

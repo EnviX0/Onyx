@@ -1,0 +1,2 @@
+import Link from "next/link";
+export default function SelectionReceivedPage(){return <section className="confirmation"><span className="confirmation-mark">✓</span><p className="eyebrow">SELECTION RECEIVED</p><h1>Your preferred option is with our team.</h1><p className="lede">This is not a completed booking. An Onyx representative will confirm aircraft availability, final pricing, and contractual terms.</p><Link className="text-link" href="/contact">Contact Onyx →</Link></section>}

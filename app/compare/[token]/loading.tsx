@@ -1,0 +1,1 @@
+export default function ComparisonLoading(){return <section className="comparison-page loading-state" role="status" aria-live="polite"><span className="loading-mark" aria-hidden="true"/><p>Preparing your secure charter comparison…</p></section>}
