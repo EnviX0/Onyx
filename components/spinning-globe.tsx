@@ -58,6 +58,7 @@ export function SpinningGlobe() {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
     camera.position.set(0, 0.15, 3.6);
+    camera.lookAt(0, 0, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setClearColor(0x000000, 0);
@@ -73,12 +74,6 @@ export function SpinningGlobe() {
     const material = new THREE.MeshPhongMaterial({ map: texture, shininess: 4, specular: 0x222222 });
     const sphere = new THREE.Mesh(sphereGeo, material);
     globeGroup.add(sphere);
-
-    const wireframe = new THREE.LineSegments(
-      new THREE.WireframeGeometry(new THREE.SphereGeometry(radius * 1.001, 24, 16)),
-      new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.06 })
-    );
-    globeGroup.add(wireframe);
 
     const glowMaterial = new THREE.ShaderMaterial({
       uniforms: { glowColor: { value: new THREE.Color(0xffffff) } },
