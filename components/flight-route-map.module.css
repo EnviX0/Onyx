@@ -1,0 +1,35 @@
+.wrap{background:var(--panel);border:1px solid var(--line);border-radius:26px;padding:40px 40px 8px}
+.readout{display:flex;flex-wrap:wrap;align-items:center;gap:40px;margin-bottom:24px}
+.readout>div:not(.routePicker){display:flex;flex-direction:column;gap:4px}
+.readout span{color:var(--muted);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.readout strong{font-family:var(--display);font-weight:700;font-size:22px;color:var(--text)}
+.routePicker{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.pill,.pillActive{font:600 12px/1 var(--display);letter-spacing:.02em;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;transition:border-color .2s ease,color .2s ease,background-color .2s ease}
+.pill:hover{border-color:var(--text);color:var(--text)}
+.pillActive{border-color:var(--text);color:var(--text);background:var(--panel2)}
+
+.map{width:100%;height:auto;display:block;color:var(--text)}
+.landmass{fill:var(--line)}
+@supports(color:color-mix(in srgb,red,blue)){
+  .landmass{fill:color-mix(in srgb, var(--text) 14%, transparent)}
+}
+.code{fill:var(--text);font:700 13px var(--display);text-anchor:middle}
+.city{fill:var(--muted);font:11px var(--display);text-anchor:middle}
+
+.arcDraw{stroke-dasharray:1400;stroke-dashoffset:1400;animation:drawPath 2.4s cubic-bezier(.2,.7,.2,1) forwards;opacity:.55;transition:opacity .3s ease,stroke-width .3s ease,filter .3s ease}
+@keyframes drawPath{to{stroke-dashoffset:0}}
+.map:hover .arcDraw{opacity:1;stroke-width:2.2;filter:drop-shadow(0 0 6px currentColor)}
+
+.tracker{offset-distance:0%;opacity:0;transition:opacity .25s ease}
+.map:hover .tracker{opacity:1;animation:trackBack 3.2s ease-in-out infinite alternate}
+@keyframes trackBack{from{offset-distance:0%}to{offset-distance:100%}}
+
+@media(prefers-reduced-motion:reduce){
+  .arcDraw{animation:none;stroke-dashoffset:0}
+  .tracker{animation:none}
+}
+@media(max-width:700px){
+  .wrap{padding:28px 20px 4px;border-radius:20px}
+  .readout{gap:24px}
+  .routePicker{margin-left:0;width:100%}
+}

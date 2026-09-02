@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { auth } from "@/auth";
 import { logout } from "@/app/actions/auth";
 import { AccountForm } from "@/components/account-form";
@@ -16,7 +17,10 @@ export default async function AccountPage() {
   });
   if (!user) redirect("/sign-in");
 
+  const hasDashboard = user.role === "ADMIN" || user.role === "PROVIDER";
+
   return <section className="account-page">
+    <Link className="back-link" href={hasDashboard ? "/dashboard" : "/"}>&larr; {hasDashboard ? "Back to dashboard" : "Back to home"}</Link>
     <div className="account-heading">
       <p className="eyebrow">YOUR ONYX PROFILE</p>
       <h1>Account</h1>
