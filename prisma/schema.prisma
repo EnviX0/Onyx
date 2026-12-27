@@ -109,6 +109,11 @@ enum MarkupType {
   PERCENTAGE
 }
 
+enum QuotePriceBasis {
+  ESTIMATE
+  OPERATOR_CONFIRMED
+}
+
 enum AircraftImageType {
   EXTERIOR
   CABIN
@@ -556,6 +561,10 @@ model Quote {
   normalizationSource             String?
   normalizationWarnings           Json?
   normalizedAt                    DateTime?
+  priceBasis                      QuotePriceBasis      @default(OPERATOR_CONFIRMED)
+  sourceName                      String?
+  sourceEstimatePrice             Decimal?            @db.Decimal(12, 2)
+  operatorConfirmedAt             DateTime?
   validUntil                      DateTime
   availabilitySubjectToConfirmation Boolean          @default(true)
   accuracyConfirmed               Boolean             @default(false)

@@ -134,3 +134,5 @@ body:has(.admin-shell)>header{max-width:none}
   .sign-in-layout img{height:260px}
   .stepper div{font-size:11px}
 }
+.quick-quote{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}.quick-quote-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}.quick-quote-actions button{margin:0}.quick-quote-row{border:0;border-top:1px solid var(--line);padding:24px 0;margin:0;min-width:0}.quick-quote-row legend{padding:0 12px 0 0;color:var(--text);font-weight:600}.quick-quote-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.quick-quote-total{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:18px;color:var(--muted)}.quick-quote-total strong{color:var(--text);margin-left:8px}.quick-quote-total button{margin:0}.quick-quote .admin-table input[type=checkbox]{width:auto}.table-link{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:700px){.quick-quote-fields{grid-template-columns:1fr}}

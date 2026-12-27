@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "onyx-preview",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["RESEND_API_KEY=", "BLOB_READ_WRITE_TOKEN=", "APP_URL=http://localhost:3000", "npm", "run", "dev"],
+      "port": 3000
+    }
+  ]
+}
