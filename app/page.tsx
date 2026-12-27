@@ -6,6 +6,8 @@ import styles from "./page.module.css";
 
 const smallerCategories = ["Turboprop", "Light jet", "Midsize jet", "Super-midsize jet"];
 
+const sourcedAircraft = ["Phenom", "Citation", "Challenger", "Falcon", "Gulfstream", "Global"];
+
 const featuredCategories = [
   { name: "Heavy jet", image: "/images/private-jet-approach.jpg", alt: "Private jet on final approach" },
   { name: "Ultra-long-range", image: "/images/private-jet-ulr.jpg", alt: "Ultra-long-range private jet on the tarmac at sunset" },
@@ -37,6 +39,13 @@ export default function Home() {
         <SpinningGlobe />
       </section>
 
+      <section className={styles.sourced} aria-labelledby="sourced-aircraft">
+        <p id="sourced-aircraft" className="eyebrow">AIRCRAFT WE CAN SOURCE</p>
+        <ul>
+          {sourcedAircraft.map((name) => <li key={name}>{name}</li>)}
+        </ul>
+      </section>
+
       <section className="section">
         <div className="column-list">
           <div><h3>Human-reviewed options</h3></div>
@@ -63,6 +72,7 @@ export default function Home() {
         <div className="row-list two-column">
           {process.map(([title, text]) => <article key={title}><h3>{title}</h3><p>{text}</p></article>)}
         </div>
+        <p className={styles.broker}><strong>Onyx is a charter broker, not an aircraft operator.</strong> Every flight we arrange is flown by an independent, licensed operator that has full operational control of the flight.</p>
       </section>
 
       <section className="editorial">

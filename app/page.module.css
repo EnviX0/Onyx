@@ -1,6 +1,11 @@
 .hero{max-width:1200px;margin:0 auto;padding:64px 32px;min-height:78vh;display:grid;grid-template-columns:1.15fr 1fr;gap:60px;align-items:center}
 .hero h1{font-size:clamp(42px,5.6vw,84px)}
 
+.sourced{max-width:1200px;margin:0 auto;padding:0 32px 40px}
+.sourced ul{list-style:none;margin:20px 0 0;padding:24px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px 32px;font-size:20px;font-weight:600}
+.broker{max-width:62ch;margin:48px 0 0;color:var(--muted)}
+.broker strong{color:var(--text);font-weight:600}
+
 .featured{display:grid;grid-template-columns:1fr 1fr;gap:32px}
 .featured figure{margin:0}
 .featured img{display:block;width:100%;height:380px;object-fit:cover;border-radius:24px;filter:saturate(.75)}
@@ -23,9 +28,12 @@
   .hero{grid-template-columns:minmax(0,1fr);min-height:auto;gap:48px}
   .emptyLeg{grid-template-columns:minmax(0,1fr);gap:32px}
   .categories{grid-template-columns:1fr 1fr}
+  .sourced ul{display:grid;grid-template-columns:repeat(3,1fr)}
 }
 @media(max-width:600px){
   .hero{padding:40px 20px}
+  .sourced{padding:0 20px 24px}
+  .sourced ul{grid-template-columns:1fr 1fr;font-size:18px}
   .featured{grid-template-columns:1fr}
   .featured img{height:260px}
 }

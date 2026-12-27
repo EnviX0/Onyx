@@ -15,6 +15,7 @@
     "airports:prepare": "node scripts/prepare-airports.mjs",
     "db:airports": "tsx scripts/sync-airports.ts",
     "admin:create": "node --env-file=.env --import tsx scripts/create-admin.ts",
+    "admin:create:live": "bash scripts/create-live-admin.sh",
     "jobs:work": "tsx server/jobs/worker.ts",
     "test:integration": "node --env-file=.env --import tsx --test --test-concurrency=1 server/integration/*.test.ts"
   },
